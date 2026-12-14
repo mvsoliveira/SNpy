@@ -89,7 +89,9 @@ def merge_exchange(n):
     """Batcher's merge exchange (Knuth, Algorithm 5.2.2M), for any n."""
     if n < 2:
         return Network(n)
-    t = (n - 1).bit_length()
+    t = 0
+    while (1 << t) < n:          # t = ceil(lg n)
+        t += 1
     comps = []
     p = 1 << (t - 1)
     while p > 0:

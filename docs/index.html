@@ -6,12 +6,17 @@
 <title>SNpy: sorting networks</title>
 <meta name="description" content="Draw, check and generate sorting, selection and median networks in the browser.">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Light is the default; dark only if the visitor chose it before.
+  try { if (localStorage.getItem("snpy-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+</script>
 </head>
 <body>
 <header>
+  <button id="theme" type="button" class="quiet" aria-pressed="false">Dark</button>
   <h1>SNpy</h1>
   <p class="lead">Draw, check and generate sorting, selection and median networks.</p>
-  <nav><a href="#draw">Draw and check</a><a href="#generate">Generate</a><a href="#hdl">HDL</a><a href="#resources">Resources</a>
+  <nav><a href="#generate">Generate</a><a href="#draw">Draw and check</a><a href="#hdl">HDL</a><a href="#resources">Resources</a>
   <a href="https://github.com/mvsoliveira/SNpy">Code</a></nav>
 </header>
 
@@ -22,6 +27,26 @@
   <p><strong>Convention (Knuth).</strong> Lines are numbered from the top. A comparator <code>i:j</code> with
   <code>i &lt; j</code> puts the smaller value on line <code>i</code>, the upper line, and the larger on line
   <code>j</code>. A sorting network delivers its outputs in ascending order from top to bottom.</p>
+</section>
+
+<section id="generate">
+  <h2>Generate a network</h2>
+  <div class="row">
+    <label>Method <select id="method"></select></label>
+    <label id="gnbox">Inputs <input id="gn" type="number" min="2" max="256" value="8"></label>
+    <label>Keep
+      <select id="reduce">
+        <option value="none">all outputs (sorting network)</option>
+        <option value="top">only the k largest</option>
+        <option value="bottom">only the k smallest</option>
+        <option value="median">only the median</option>
+      </select></label>
+    <label id="kbox" hidden>k <input id="k" type="number" min="1" max="255" value="1"></label>
+    <button id="gen" disabled>Generate</button>
+  </div>
+  <p class="hint">"Keep" removes the comparators that cannot influence the chosen outputs. The result is loaded
+  into the section below, where it is drawn and checked.</p>
+  <p id="generror" class="error" role="alert" hidden></p>
 </section>
 
 <section id="draw">
@@ -46,6 +71,7 @@
     <button id="example" type="button" class="quiet">Example</button>
   </div>
   <p id="error" class="error" role="alert" hidden></p>
+  <p id="credit" class="hint" hidden></p>
   <div id="result" hidden>
     <p id="facts"></p>
     <p id="verdict"></p>
@@ -64,26 +90,6 @@
     </div>
     <pre id="text"></pre>
   </div>
-</section>
-
-<section id="generate">
-  <h2>Generate a network</h2>
-  <div class="row">
-    <label>Method <select id="method"></select></label>
-    <label id="gnbox">Inputs <input id="gn" type="number" min="2" max="256" value="8"></label>
-    <label>Keep
-      <select id="reduce">
-        <option value="none">all outputs (sorting network)</option>
-        <option value="top">only the k largest</option>
-        <option value="bottom">only the k smallest</option>
-        <option value="median">only the median</option>
-      </select></label>
-    <label id="kbox" hidden>k <input id="k" type="number" min="1" max="255" value="1"></label>
-    <button id="gen" disabled>Generate</button>
-  </div>
-  <p class="hint">"Keep" removes the comparators that cannot influence the chosen outputs. The result is loaded
-  into the section above.</p>
-  <p id="generror" class="error" role="alert" hidden></p>
 </section>
 
 <section id="hdl">
@@ -127,9 +133,8 @@
 
 <footer>
   <p>SNpy by Marcos Vinícius Silva Oliveira, MIT licence. This page runs the Python package in your browser with
-  <a href="https://pyodide.org">Pyodide</a>; nothing you type is sent to a server.</p>
+  <a href="https://micropython.org">MicroPython</a>; nothing you type is sent to a server.</p>
 </footer>
-<script src="https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

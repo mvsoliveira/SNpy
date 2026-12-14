@@ -167,5 +167,17 @@ class TestDraw(unittest.TestCase):
         self.assertEqual(seen, net.size)
 
 
+class TestMicroPythonCompatible(unittest.TestCase):
+    def test_no_unsupported_features(self):
+        """The website runs snpy/ and docs/app.py under MicroPython, which has no int.bit_length,
+        no re.findall/finditer/split and no xml module. Keep them out of these files."""
+        root = Path(__file__).resolve().parent.parent
+        for f in list((root / "snpy").glob("*.py")) + [root / "docs" / "app.py"]:
+            code = "\n".join(l.split("#")[0] for l in f.read_text().splitlines())
+            for bad in (".bit_length(", "re.findall", "re.finditer", "re.split", "import xml", "from xml",
+                        "import itertools", "import functools", "import collections"):
+                self.assertNotIn(bad, code, f"{f.name} uses {bad}")
+
+
 if __name__ == "__main__":
     unittest.main()

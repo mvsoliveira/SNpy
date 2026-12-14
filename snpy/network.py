@@ -7,8 +7,6 @@ A sorting network therefore delivers its outputs in ascending order from top to 
 
 This module has no dependencies outside the Python standard library.
 """
-import re
-
 __all__ = ["Network", "parse"]
 
 
@@ -136,7 +134,7 @@ class Network:
         for l in range(self.n - 1):
             bad = lines[l] & ~lines[l + 1]
             if bad:
-                x = (bad & -bad).bit_length() - 1
+                x = _lowest_bit(bad)
                 return [(x >> i) & 1 for i in range(self.n)]
         return None
 
@@ -244,7 +242,53 @@ class Network:
         return self.to_string()
 
 
-_PAIR = re.compile(r"(\d+)\s*[:,\-]\s*(\d+)")
+def _lowest_bit(x):
+    """Index of the lowest 1 bit of x > 0 (written without int.bit_length, which MicroPython,
+    used by the web page, does not have)."""
+    i = 0
+    for s in range(24, -1, -1):
+        if x & ((1 << (1 << s)) - 1) == 0:
+            x >>= 1 << s
+            i += 1 << s
+    return i
+
+
+def _scan(text):
+    """All pairs 'a SEP b' of non-negative integers with SEP one of ':', ',', '-' (spaces
+    allowed around it), and whether some pair is written as [a:b] (Knuth's notation).
+    Written without regular expressions so that it also runs under MicroPython."""
+    pairs, knuth, i, n = [], False, 0, len(text)
+    digits, space = "0123456789", " \t\r\n"
+    while i < n:
+        if text[i] not in digits:
+            i += 1
+            continue
+        a0 = i
+        while i < n and text[i] in digits:
+            i += 1
+        a1 = j = i
+        while j < n and text[j] in space:
+            j += 1
+        if j < n and text[j] in ":,-":
+            sep = text[j]
+            j += 1
+            while j < n and text[j] in space:
+                j += 1
+            b0 = j
+            while j < n and text[j] in digits:
+                j += 1
+            if j > b0:
+                pairs.append((int(text[a0:a1]), int(text[b0:j])))
+                before = a0 - 1
+                while before >= 0 and text[before] in space:
+                    before -= 1
+                after = j
+                while after < n and text[after] in space:
+                    after += 1
+                if sep == ":" and before >= 0 and text[before] == "[" and after < n and text[after] == "]":
+                    knuth = True
+                i = j
+    return pairs, knuth
 
 
 def parse(text, n=None, base=None):
@@ -260,12 +304,11 @@ def parse(text, n=None, base=None):
     line 0, and otherwise 1 for Knuth's bracket notation and 0 for the other notations.
     n: number of lines; by default the largest line used.
     """
-    pairs = [(int(a), int(b)) for a, b in _PAIR.findall(text)]
+    pairs, knuth = _scan(text)
     if not pairs:
         raise ValueError("no comparators found")
     lowest = min(min(p) for p in pairs)
     if base is None:
-        knuth = re.search(r"\[\s*\d+\s*:\s*\d+\s*\]", text) is not None
         base = 0 if lowest == 0 else (1 if knuth else 0)
     if base not in (0, 1) or lowest < base:
         raise ValueError("base must be 0 or 1 and not above the smallest line number")

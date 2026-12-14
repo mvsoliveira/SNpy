@@ -117,8 +117,25 @@ Draw it. `to_svg` returns the SVG text; `first_line=1` numbers the lines from 1 
 ...     _ = f.write(snpy.to_svg(net, first_line=1, title="4 inputs"))
 ```
 
-HDL export (VHDL and SystemVerilog) and a few fixed known networks: see `snpy/hdl.py` and
-`snpy/known.py`.
+HDL export (VHDL and SystemVerilog): see `snpy/hdl.py`.
+
+### Best known networks
+
+`snpy/known.py` holds the best sorting networks known for 2 to 32 inputs (fewest comparators,
+fewest parallel steps, and the trade-offs between the two), with the credit for each:
+
+```python
+net = snpy.best_known(16)            # fewest comparators: 60 comparators, 10 steps
+net = snpy.best_known(16, depth=9)   # fewest steps: 61 comparators, 9 steps
+print(net.credit)
+```
+
+The networks and the credits are taken from Bert Dobbelaere's
+[list of sorting networks](https://bertdobbelaere.github.io/sorting_networks.html), which is the
+reference for current records and goes up to 64 inputs; the credits are the ones given there
+(for up to 16 inputs the list refers to Knuth's book, which names the original discoverers).
+`tools/import_best_known.py` regenerates the file from a saved copy of that page and checks
+every network.
 
 ## Tests
 

@@ -1,4 +1,4 @@
-"""Glue between the web page and the snpy package. Runs in the browser (Pyodide) and is also
+"""Glue between the web page and the snpy package. Runs in the browser (MicroPython) and is also
 importable in ordinary Python, which is how it is tested. Every function takes and returns
 JSON text."""
 import json
@@ -10,10 +10,14 @@ DRAW_LIMIT = 4000         # comparators
 
 
 def _methods():
-    m = {name: {"kind": "generator"} for name in snpy.GENERATORS}
-    for name, f in getattr(snpy, "KNOWN", {}).items():
-        m[name] = {"kind": "known", "n": f().n}
+    """List of (name, info), in display order (a list: MicroPython dicts do not keep order)."""
+    m = [(name, {"kind": "generator"}) for name in _GENERATOR_ORDER if name in snpy.GENERATORS]
+    m += [("%d inputs: %d comparator%s, %d step%s" % (n, s, "" if s == 1 else "s", d, "" if d == 1 else "s"), {"kind": "known", "n": n, "size": s, "depth": d})
+          for n, s, d, credit, text in snpy.BEST]
     return m
+
+
+_GENERATOR_ORDER = ["odd-even merge sort", "bitonic sort", "merge exchange", "odd-even transposition", "insertion sort"]
 
 
 def methods():
@@ -82,15 +86,17 @@ def analyse(request):
 
 
 def generate(request):
-    """request: {"method", "n", "reduce": "none"|"top"|"bottom"|"median", "k"} -> {"text", "n", "check", "t"}"""
+    """request: {"method", "n", "reduce": "none"|"top"|"bottom"|"median", "k"} -> {"text", "n", "check", "t", "credit", "source"}"""
     try:
         r = json.loads(request)
         method, n = r["method"], int(r.get("n") or 0)
-        info = _methods().get(method)
+        info = dict(_methods()).get(method)
         if info is None:
             raise ValueError("unknown method")
+        credit = ""
         if info["kind"] == "known":
-            net = snpy.KNOWN[method]()
+            net = snpy.best_known(info["n"], info["size"], info["depth"])
+            credit = _credit(net.credit)
         else:
             if not 2 <= n <= 256:
                 raise ValueError("the number of inputs must be between 2 and 256")
@@ -105,9 +111,21 @@ def generate(request):
         elif reduce == "median":
             net = snpy.median(net)
             check = "median"
-        return json.dumps({"text": net.to_string("colon", layered=True), "n": net.n, "check": check, "t": t})
+        if credit:
+            credit = ("Credit: " if reduce == "none" else "Derived from a sorting network. Credit for that network: ") + credit
+        return json.dumps({"text": net.to_string("colon", layered=True), "n": net.n, "check": check, "t": t,
+                           "credit": credit, "source": snpy.SOURCE if credit else ""})
     except Exception as e:
         return json.dumps({"error": str(e)})
+
+
+def _credit(credit):
+    """The credit of a fixed network with the cited references written out."""
+    out = credit + "."
+    for key in sorted(snpy.REFERENCES):
+        if "[" + key + "]" in credit:
+            out += " [" + key + "] " + snpy.REFERENCES[key]
+    return out
 
 
 def hdl(request):

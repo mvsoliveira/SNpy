@@ -9,34 +9,52 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import snpy
 from snpy import KNOWN, Network, to_systemverilog, to_vhdl
 
-# name: (n, size, depth) as computed from the ported lists
-EXPECTED = {"shapiro12": (12, 40, 8), "vanvoorhis16": (16, 61, 9),
-            "alhajbaddar18": (18, 84, 11), "alhajbaddar22": (22, 116, 12)}
+from snpy import BEST, REFERENCES, best_known
 
 
 class TestKnown(unittest.TestCase):
     def test_registry(self):
-        self.assertEqual(set(KNOWN), set(EXPECTED))
+        self.assertEqual(len(KNOWN), len(BEST))
+        self.assertEqual(sorted(set(e[0] for e in BEST)), list(range(2, 33)))
 
     def test_size_depth_standard(self):
-        for name, (n, size, depth) in EXPECTED.items():
-            net = KNOWN[name]()
-            self.assertEqual((net.n, net.size, net.depth), (n, size, depth), name)
-            self.assertTrue(net.is_standard, name)
-            self.assertIn(f"{size} comparators, depth {depth}", KNOWN[name].__doc__)
+        for n, size, depth, credit, text in BEST:
+            net = best_known(n, size, depth)
+            self.assertEqual((net.n, net.size, net.depth), (n, size, depth))
+            self.assertTrue(net.is_standard)
+            self.assertEqual(len(net.layers()), depth)
+
+    def test_names(self):
+        net = KNOWN["12 inputs: 39 comparators, 9 steps"]()
+        self.assertEqual((net.n, net.size, net.depth), (12, 39, 9))
+
+    def test_default_is_fewest_comparators(self):
+        for n in range(2, 33):
+            self.assertEqual(best_known(n).size, min(e[1] for e in BEST if e[0] == n))
+        self.assertEqual(best_known(16, depth=9).size, 61)
+        self.assertRaises(KeyError, best_known, 33)
+
+    def test_credits(self):
+        for n, size, depth, credit, text in BEST:
+            self.assertTrue(credit, (n, size, depth))
+            self.assertEqual(best_known(n, size, depth).credit, credit)
+            for key in re.findall(r"\[(\w+)\]", credit):
+                self.assertIn(key, REFERENCES)
 
     def test_returns_fresh_objects(self):
-        a = KNOWN["shapiro12"]()
+        a = best_known(12)
         a.comparators.append((0, 1))
-        self.assertEqual(KNOWN["shapiro12"]().size, EXPECTED["shapiro12"][1])
+        self.assertEqual(best_known(12).size, 39)
 
-    def test_sort_up_to_18(self):
-        for name in ("shapiro12", "vanvoorhis16", "alhajbaddar18"):
-            self.assertTrue(KNOWN[name]().is_sorting(), name)
+    def test_sort_up_to_20(self):
+        for n, size, depth, credit, text in BEST:
+            if n <= 20:
+                self.assertTrue(best_known(n, size, depth).is_sorting(), (n, size, depth))
 
-    def test_sort_22_slow(self):
-        """n = 22: all 4,194,304 zero-one inputs: zero-one check on 2**22 inputs in pure Python."""
-        self.assertTrue(KNOWN["alhajbaddar22"]().is_sorting())
+    def test_sort_24_slow(self):
+        """All 2**24 zero-one inputs. The networks for 25 to 32 inputs were checked once the same
+        way when the file was generated (tools/import_best_known.py --check-all)."""
+        self.assertTrue(best_known(24).is_sorting())
 
 
 def simulate(text, n, lang, rng_values):
@@ -79,7 +97,7 @@ def simulate(text, n, lang, rng_values):
 
 class TestHdl(unittest.TestCase):
     nets = [snpy.merge_exchange(6), snpy.odd_even_merge_sort(8), snpy.odd_even_transposition(5),
-            KNOWN["shapiro12"](), Network(3)]
+            best_known(12), Network(3)]
 
     def test_instance_counts_and_ports(self):
         for net in self.nets:
@@ -97,7 +115,7 @@ class TestHdl(unittest.TestCase):
             self.assertNotIn("clk", s)
 
     def test_deterministic(self):
-        net = KNOWN["vanvoorhis16"]()
+        net = best_known(16)
         for f in (to_vhdl, to_systemverilog):
             self.assertEqual(f(net, "net16", 5, [1, 4]), f(net, "net16", 5, [1, 4]))
 

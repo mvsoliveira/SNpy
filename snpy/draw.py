@@ -1,8 +1,12 @@
 """Knuth diagrams as SVG: horizontal lines numbered from the top, a comparator is a vertical
 segment with two dots, the smaller value leaves on the upper line."""
-from xml.sax.saxutils import escape
 
 __all__ = ["to_svg", "columns"]
+
+
+def escape(text):
+    """Text made safe for inclusion in SVG."""
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
 def columns(network):

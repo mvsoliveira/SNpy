@@ -20,6 +20,17 @@ files = ["app.py"]
 for f in sorted((ROOT / "snpy").glob("*.py")):
     shutil.copy(f, out / "snpy" / f.name)
     files.append(f"snpy/{f.name}")
-(out / "files.json").write_text(json.dumps(files, indent=1) + "\n")
+# A version tag made from the contents, so that browsers never mix old and new files.
+import hashlib
+digest = hashlib.sha256()
+for f in ["index.html", "app.js", "style.css"] + files:
+    digest.update((out / f).read_bytes())
+version = digest.hexdigest()[:12]
+(out / "files.json").write_text(json.dumps({"version": version, "files": files}, indent=1) + "\n")
+index = (out / "index.html").read_text()
+for name in ("app.js", "style.css"):
+    assert f'"{name}"' in index, name
+    index = index.replace(f'"{name}"', f'"{name}?v={version}"')
+(out / "index.html").write_text(index)
 (out / ".nojekyll").write_text("")
-print(f"wrote {out} ({len(files)} Python files)")
+print(f"wrote {out} ({len(files)} Python files, version {version})")

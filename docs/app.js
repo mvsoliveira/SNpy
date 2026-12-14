@@ -1,21 +1,23 @@
-"use strict";
-// Loads Pyodide, copies the snpy package and app.py into it, and connects the page to it.
+// Loads MicroPython (WebAssembly, about 200 kB), copies the snpy package and app.py into it,
+// and connects the page to it. MicroPython is used instead of a full CPython build because it
+// loads in a fraction of a second; the package avoids the few features MicroPython lacks.
+import { loadMicroPython } from "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.27.0/micropython.mjs";
 const $ = id => document.getElementById(id);
 let py = null, last = null;
 
 async function start() {
   try {
-    const pyodide = await loadPyodide();
-    const files = await (await fetch("files.json")).json();          // written by tools/build_site.py
-    pyodide.FS.mkdirTree("/site/snpy");
-    for (const f of files) {
-      const r = await fetch(f);
-      if (!r.ok) throw new Error("cannot load " + f);
-      pyodide.FS.writeFile("/site/" + f, await r.text());
-    }
-    pyodide.runPython("import sys; sys.path.insert(0, '/site'); import app");
-    py = pyodide.globals.get("app");
-    fillMethods(JSON.parse(py.methods()));
+    const [mp, site] = await Promise.all([
+      loadMicroPython({ heapsize: 128 * 1024 * 1024 }),
+      fetch("files.json", { cache: "no-cache" }).then(r => r.json()),   // written by tools/build_site.py
+    ]);
+    const files = site.files;
+    const texts = await Promise.all(files.map(f => fetch(f + "?v=" + site.version).then(r => { if (!r.ok) throw new Error("cannot load " + f); return r.text(); })));
+    mp.FS.mkdir("/site"); mp.FS.mkdir("/site/snpy");
+    files.forEach((f, i) => mp.FS.writeFile("/site/" + f, texts[i]));
+    mp.runPython("import sys; sys.path.insert(0, '/site'); import app");
+    py = mp;
+    fillMethods(call("methods", null));
     $("status").hidden = true;
     for (const id of ["go", "gen", "makehdl"]) $(id).disabled = false;
     readHash();
@@ -27,7 +29,12 @@ async function start() {
   }
 }
 
-function call(fn, request) { return JSON.parse(py[fn](JSON.stringify(request))); }
+// Every function of app.py takes and returns JSON text.
+function call(fn, request) {
+  py.globals.set("_request", JSON.stringify(request));
+  py.runPython(request === null ? `_result = app.${fn}()` : `_result = app.${fn}(_request)`);
+  return JSON.parse(py.globals.get("_result"));
+}
 function show(el, text) { el.textContent = text || ""; el.hidden = !text; }
 function numberOrNull(id) { const v = $(id).value.trim(); return v === "" ? null : Number(v); }
 function baseValue() { return $("base").value === "" ? null : Number($("base").value); }
@@ -62,6 +69,11 @@ function generate() {
   $("net").value = r.text; $("n").value = r.n; $("base").value = "0";
   $("check").value = r.check; $("t").value = r.t || 1; toggles();
   draw();
+  $("credit").hidden = !r.credit;
+  if (r.credit) {
+    $("credit").textContent = r.credit + " Taken from ";
+    $("credit").append(Object.assign(document.createElement("a"), { href: r.source, textContent: "Bert Dobbelaere's list of sorting networks" }), ".");
+  }
   $("draw").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -73,14 +85,14 @@ function makeHdl() {
   $("hdlcode").textContent = r.code; $("hdlcode").hidden = false; $("copyhdl").hidden = false;
 }
 
-function fillMethods(methods) {
-  const groups = { generator: "Constructions (any number of inputs)", known: "Fixed networks" };
+function fillMethods(methods) {            // methods: list of [name, {kind, n}] in display order
+  const groups = { generator: "Constructions (any number of inputs)", known: "Best known networks (from B. Dobbelaere's list)" };
   for (const kind of Object.keys(groups)) {
-    const names = Object.keys(methods).filter(m => methods[m].kind === kind);
-    if (!names.length) continue;
+    const items = methods.filter(([, info]) => info.kind === kind);
+    if (!items.length) continue;
     const g = Object.assign(document.createElement("optgroup"), { label: groups[kind] });
-    for (const m of names) {
-      const o = Object.assign(document.createElement("option"), { value: m, textContent: kind === "known" ? `${m} (${methods[m].n} inputs)` : m });
+    for (const [name, info] of items) {
+      const o = Object.assign(document.createElement("option"), { value: name, textContent: name });
       o.dataset.kind = kind;
       g.append(o);
     }
@@ -123,6 +135,7 @@ function readHash() {
 
 $("go").addEventListener("click", draw);
 $("gen").addEventListener("click", generate);
+$("net").addEventListener("input", () => { $("credit").hidden = true; });
 $("makehdl").addEventListener("click", makeHdl);
 $("check").addEventListener("change", toggles);
 $("reduce").addEventListener("change", toggles);
@@ -136,5 +149,19 @@ $("savesvg").addEventListener("click", () => last && last.svg && download(`netwo
 $("copytext").addEventListener("click", e => copy($("text").textContent, e.target));
 $("copyhdl").addEventListener("click", e => copy($("hdlcode").textContent, e.target));
 $("link").addEventListener("click", e => { history.replaceState(null, "", hashFor()); copy(location.href, e.target); });
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("theme").textContent = dark ? "Light" : "Dark";             // the button names the theme it switches to
+  $("theme").setAttribute("aria-pressed", String(dark));
+  $("theme").setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+}
+$("theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("snpy-theme", dark ? "dark" : "light"); } catch (e) {}
+  showTheme();
+});
+showTheme();
 window.addEventListener("hashchange", () => py && readHash());
+window.hashFor = hashFor;        // used by the browser tests
 start();
