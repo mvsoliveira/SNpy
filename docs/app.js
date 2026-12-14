@@ -41,7 +41,7 @@ function baseValue() { return $("base").value === "" ? null : Number($("base").v
 
 function request() {
   return { text: $("net").value, n: numberOrNull("n"), base: baseValue(), check: $("check").value,
-           t: numberOrNull("t"), first_line: baseValue() === 1 || (baseValue() === null && /\[\s*\d+\s*:\s*\d+\s*\]/.test($("net").value) && !/(^|\D)0\s*:/.test($("net").value)) ? 1 : 0 };
+           t: numberOrNull("t"), step_lines: $("steps").checked, first_line: baseValue() === 1 || (baseValue() === null && /\[\s*\d+\s*:\s*\d+\s*\]/.test($("net").value) && !/(^|\D)0\s*:/.test($("net").value)) ? 1 : 0 };
 }
 
 function draw() {
@@ -120,6 +120,7 @@ function hashFor() {
   const p = new URLSearchParams({ net: last ? last.flat : $("net").value, check: $("check").value });
   if ($("check").value === "selection") p.set("t", $("t").value);
   if (last) p.set("n", last.n);
+  if ($("steps").checked) p.set("steps", "1");
   return "#" + p.toString();
 }
 function readHash() {
@@ -129,12 +130,14 @@ function readHash() {
   $("net").value = p.get("net") || ""; $("base").value = "0";
   if (p.get("n")) $("n").value = p.get("n");
   if (p.get("check")) $("check").value = p.get("check");
+  $("steps").checked = p.get("steps") === "1";
   if (p.get("t")) $("t").value = p.get("t");
   toggles(); draw();
 }
 
 $("go").addEventListener("click", draw);
 $("gen").addEventListener("click", generate);
+$("steps").addEventListener("change", () => { if (!$("result").hidden) draw(); });
 $("net").addEventListener("input", () => { $("credit").hidden = true; });
 $("makehdl").addEventListener("click", makeHdl);
 $("check").addEventListener("change", toggles);

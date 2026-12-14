@@ -154,6 +154,18 @@ class TestDraw(unittest.TestCase):
         ns = "{http://www.w3.org/2000/svg}"
         self.assertEqual(len(root.findall(ns + "circle")), 2 * net.size)
         self.assertEqual(len(root.findall(ns + "line")), net.n + net.size)
+        svg = snpy.to_svg(net, step_lines=True)          # one dashed line between consecutive steps
+        root = ET.fromstring(svg)
+        dashed = [l for l in root.findall(ns + "line") if l.get("stroke-dasharray")]
+        self.assertEqual(len(dashed), net.depth - 1)
+        numbers = [t for t in root.findall(ns + "text") if t.get("text-anchor") == "middle"]
+        self.assertEqual([t.text for t in numbers], [str(k) for k in range(1, net.depth + 1)])
+        bounds = sorted(float(l.get("x1")) for l in dashed)
+        for k in range(1, net.depth - 1):                 # centred between the two lines around the step
+            self.assertAlmostEqual(float(numbers[k].get("x")), (bounds[k - 1] + bounds[k]) / 2)
+        xs = sorted(float(c.get("cx")) for c in root.findall(ns + "circle"))
+        for l in dashed:                                  # never drawn through a comparator
+            self.assertTrue(all(abs(float(l.get("x1")) - x) >= 6 for x in xs))
 
     def test_columns_do_not_overlap(self):
         from snpy.draw import columns

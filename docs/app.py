@@ -24,7 +24,7 @@ def methods():
     return json.dumps(_methods())
 
 
-def _describe(net, check, t, first_line):
+def _describe(net, check, t, first_line, step_lines=False):
     out = {"n": net.n, "size": net.size, "depth": net.depth, "standard": net.is_standard, "notes": []}
     shown = net
     if not net.is_standard:
@@ -65,7 +65,7 @@ def _describe(net, check, t, first_line):
                 verdict = "Not a median network."
     out.update(verdict=verdict, ok=ok)
     if shown.size <= DRAW_LIMIT:
-        out["svg"] = snpy.to_svg(shown, first_line=first_line, labels=labels, highlight=highlight)
+        out["svg"] = snpy.to_svg(shown, first_line=first_line, labels=labels, highlight=highlight, step_lines=step_lines)
     else:
         out["notes"].append(f"Too large to draw here (more than {DRAW_LIMIT} comparators).")
     out["text"] = {"colon": shown.to_string("colon", layered=True),
@@ -76,11 +76,11 @@ def _describe(net, check, t, first_line):
 
 
 def analyse(request):
-    """request: {"text", "n" (int or null), "base" (0, 1 or null), "check", "t", "first_line"}"""
+    """request: {"text", "n" (int or null), "base" (0, 1 or null), "check", "t", "first_line", "step_lines"}"""
     try:
         r = json.loads(request)
         net = snpy.parse(r["text"], n=r.get("n") or None, base=r.get("base"))
-        return json.dumps(_describe(net, r.get("check", "sorting"), int(r.get("t") or 0), int(r.get("first_line") or 0)))
+        return json.dumps(_describe(net, r.get("check", "sorting"), int(r.get("t") or 0), int(r.get("first_line") or 0), bool(r.get("step_lines"))))
     except Exception as e:                                     # shown to the user as the error text
         return json.dumps({"error": str(e)})
 

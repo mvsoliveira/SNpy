@@ -28,20 +28,30 @@ def columns(network):
 
 
 def to_svg(network, first_line=0, line_gap=22, column_gap=16, step_gap=12, labels=None,
-           title=None, color="#111", highlight=None):
+           title=None, color="#111", highlight=None, step_lines=False):
     """SVG text of the diagram.
 
     first_line: number printed for the top line (0, or 1 as in Knuth's book).
     labels: optional dict {line: text} written at the right end of the lines.
     highlight: optional set of line numbers drawn in a second colour (e.g. the output lines
     of a selection network).
+    step_lines: draw a dashed vertical line between consecutive parallel steps and number
+    the steps (from 1) above the diagram.
     """
     n = network.n
     cols = columns(network)
-    left, top = 34, 14 + (18 if title else 0)
+    left, top = 34, 14 + (18 if title else 0) + (14 if step_lines else 0)
     x = left + column_gap
     parts = []
-    for step in cols:
+    dashes = []
+    y0, y1 = top - (23 if step_lines else 9), top + (n - 1) * line_gap + 9
+    for number, step in enumerate(cols):
+        if step_lines and number:
+            xd = x - (column_gap + step_gap) / 2
+            dashes.append(f'<line x1="{xd}" y1="{y0}" x2="{xd}" y2="{y1}" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>')
+        if step_lines:      # step number, centred between the dashed lines around the step
+            xc = x + (len(step) - 1) * column_gap / 2
+            dashes.append(f'<text x="{xc}" y="{top - 12}" text-anchor="middle" font-size="10" fill="#666">{number + 1}</text>')
         for c in step:
             for a, b in c:
                 ya, yb = top + a * line_gap, top + b * line_gap
@@ -66,4 +76,4 @@ def to_svg(network, first_line=0, line_gap=22, column_gap=16, step_gap=12, label
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
             f'viewBox="0 0 {width} {height}" font-family="Helvetica, Arial, sans-serif">')
     ttl = f'<text x="{left}" y="14" font-size="12" fill="{color}">{escape(title)}</text>' if title else ""
-    return "\n".join([head, ttl] + wires + parts + ["</svg>"]) + "\n"
+    return "\n".join([head, ttl] + dashes + wires + parts + ["</svg>"]) + "\n"
