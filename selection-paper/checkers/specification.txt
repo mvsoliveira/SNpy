@@ -1,0 +1,79 @@
+TASK. Write a single-file C++17 program `check2.cpp` (standard library only, may use std::thread, no OpenMP)
+that verifies a certificate for the following statement S(N,T1,T2,BOUND,DMIN,DMAX):
+
+  "There is no comparator network on N lines with at most BOUND comparators that (i) maps all 0-1 input
+   vectors with exactly T1 ones to one single vector and all 0-1 input vectors with exactly T2 ones to one
+   single vector, and (ii) in which every minimum path has at most DMIN comparators and every maximum
+   path has at most DMAX comparators."
+
+Usage: check2 N T1 T2 BOUND DMIN DMAX CERT_DIR [THREADS]     (2 <= N <= 16, 1 <= T1 <= T2 < N)
+Output: progress lines if you like, and a LAST line that starts with exactly "VERIFIED" (exit code 0) if every
+check below passes, or with "FAILED" followed by a reason (exit code 1) otherwise. Any unreadable, truncated
+or malformed file must give FAILED, never a crash and never VERIFIED. The program must not search for
+anything: it only replays and checks what the certificate says.
+
+DEFINITIONS.
+- A 0-1 vector is an N-bit mask; bit l is the value on line l (lines 0..N-1).
+- An image is a set of vectors. The start image I0 is the set of all vectors with popcount T1 or T2.
+  The "class" of a vector is its popcount (T1 or T2); comparators never change it.
+- T1 = T2 is allowed. Then there is only ONE class (condition (i) of the statement is about that one
+  popcount), I0 is the set of all vectors with popcount T1, and wherever the rules below speak of class T2
+  or of c2, that part is dropped: kind 4 is "c1 == 1", kind 2 uses ceil(log2 c1) alone, and a line is
+  unsettled if the vectors of C do not all have the same bit l.
+- A directed comparator (a,b), a != b, acts on a vector x: if bit a is 1 and bit b is 0, clear bit a and set
+  bit b; otherwise x is unchanged. (So line a receives the minimum and line b the maximum.) Applied to an
+  image it gives the set of results (duplicates merged).
+- Tokens. Each image carries, for each line l, two integers mn[l] and mx[l], each either -1 ("no token") or
+  a count >= 0. If DMIN <= 3 the minimum limit is active and at the start mn[l] = 0 for all lines; if
+  DMIN >= 4 there is no minimum limit and mn[l] = -1 always (same for DMAX and mx). When comparator (a,b)
+  is applied: let m = max(mn[a], mn[b]); new mn[a] = (m >= 0 ? m+1 : -1), new mn[b] = -1. Let M =
+  max(mx[a], mx[b]); new mx[b] = (M >= 0 ? M+1 : -1), new mx[a] = -1. Other lines keep their tokens.
+- Classification of applying comparator (a,b) to an image P that sits at depth d (d comparators so far),
+  evaluated in this order; the first rule that applies gives the kind:
+    kind 0 "merges nothing": P has no vector with (bit a, bit b) = (1,0), or no vector with (0,1).
+    kind 1 "token limit": minimum limit active and m >= 0 and m+1 > DMIN, or maximum limit active and
+            M >= 0 and M+1 > DMAX   (m, M as above, computed on P).
+    Otherwise compute the child C (image and tokens) and c1 = number of vectors of class T1 in C,
+    c2 = number of class T2.
+    kind 4 "complete": c1 == 1 and c2 == 1.
+    kind 2 "cannot finish": d + 1 + max(ceil(log2 c1), ceil(log2 c2)) > BOUND; or, with u = number of
+            "unsettled" lines of C, d + 1 + ceil(u/2) > BOUND. A line l is unsettled if, within class T1,
+            the vectors of C do not all have the same bit l, or the same within class T2.
+    kind 3 "dead end": some unsettled line l of C has (minimum limit active and mn[l] >= DMIN) or
+            (maximum limit active and mx[l] >= DMAX).
+    kind 5 "must be covered": none of the above.
+  (Kinds 0, 1, 2, 3, 4 are the same for (a,b) and (b,a); you may rely on that or recompute.)
+
+CERTIFICATE FILES. CERT_DIR contains files level_01.bin, level_02.bin, ... (two decimal digits). All integers
+are little-endian, fields are packed with no padding. File level_DD.bin describes the transition from
+depth DD-1 to depth DD:
+  header:  u64 depth (must equal DD), u64 nkept, u64 nrec
+  nkept "kept origins", 6 bytes each:  u32 par, u8 a, u8 b
+       -> kept image number k (0-based, in file order) of depth DD is the child of kept image number `par`
+          of depth DD-1 under directed comparator (a,b), with the tokens computed as defined above.
+  nrec "records", 26 bytes each:  u32 par, u8 a, u8 b, u32 k, u8 pi[16]
+       -> claims: for kept image `par` of depth DD-1 and directed comparator (a,b), the child C is covered
+          by kept image number k of depth DD through the line permutation pi: for every vector x of kept
+          image k, the vector y with bit pi[l] set exactly for the bits l set in x is a member of C.
+          Only pi[0..N-1] are meaningful.
+Depth 0 has exactly one kept image, number 0: I0 with the starting tokens.
+
+WHAT TO CHECK, for d = 0, 1, 2, ... while the set of kept images of depth d is not empty:
+  A. Read level_(d+1).bin (missing file -> FAILED). For every kept origin: par must be a valid index of a
+     depth-d kept image, a and b valid distinct lines, and the kind of (a,b) on that parent must be 2, 3 or
+     5 (not 0, 1, 4) -> otherwise FAILED. Build these depth-(d+1) images with their tokens.
+  B. For every kept image P of depth d (index p) and every unordered pair of lines {a,b} with a < b:
+     compute the kind of (a,b) on P.
+       kind 4 -> FAILED (a network exists; the statement is false).
+       kinds 0, 1, 2, 3 -> nothing to check.
+       kind 5 -> there must be a record with par = p and comparator (a,b) or (b,a). Take the record's
+          direction, compute the child C for THAT direction (it must again be kind 5), and check that
+          k < nkept, that pi[0..N-1] is a permutation of 0..N-1, and that every vector of kept image k of
+          depth d+1, mapped through pi, is in C. Missing record or failed check -> FAILED.
+  C. The kept images of depth d+1 become the current set. If it is empty: print VERIFIED and stop.
+Sizes: up to about 3 million kept images per level, images of up to about 800 vectors, up to about
+10^9 (image, pair) cases per level for the largest certificates, so: store vectors as uint16_t, look up
+records in a hash table keyed by (par,a,b), test membership with a per-thread byte table of size 2^N, and
+parallelise step B over the kept images with std::thread using THREADS threads (default: hardware concurrency).
+
+Answer with the complete program in one ```cpp block and nothing else.

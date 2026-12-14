@@ -16,7 +16,7 @@
   <button id="theme" type="button" class="quiet" aria-pressed="false">Dark</button>
   <h1>SNpy</h1>
   <p class="lead">Draw, check and generate sorting, selection and median networks.</p>
-  <nav><a href="#generate">Generate</a><a href="#draw">Draw and check</a><a href="#hdl">HDL</a><a href="#resources">Resources</a>
+  <nav><a href="#generate">Generate</a><a href="#draw">Draw and check</a><a href="#hdl">HDL</a><a href="#selection">Selection networks</a><a href="#resources">Resources</a>
   <a href="https://github.com/mvsoliveira/SNpy">Code</a></nav>
 </header>
 
@@ -107,6 +107,32 @@
   <pre id="hdlcode" hidden></pre>
 </section>
 
+<section id="selection">
+  <h2>Selection networks</h2>
+  <p>A selection network moves the <code>t</code> largest of its inputs to <code>t</code> fixed lines. The
+  networks below have the least possible number of comparators; a click loads one into the section above, where
+  it is drawn and checked.</p>
+  <ul>
+<!-- PAPER-NETWORKS -->
+    <li><a href="#net=5%3A7+2%3A4+3%3A8+1%3A6+0%3A9+4%3A6+3%3A5+4%3A7+2%3A5+0%3A2+7%3A9+1%3A3+6%3A8+3%3A5+4%3A6+2%3A3+6%3A7+5%3A6+3%3A4+4%3A5&check=selection&t=5&n=10">Halver for 10 inputs, 20 comparators (optimal)</a></li>
+    <li><a href="#net=3%3A7+4%3A8+9%3A10+1%3A2+1%3A3+8%3A10+2%3A7+4%3A9+2%3A3+8%3A9+2%3A4+7%3A9+1%3A8+3%3A10+5%3A7+4%3A6+3%3A11+0%3A8+0%3A3+8%3A11+4%3A5+6%3A7+5%3A8+3%3A6+5%3A6+3%3A8&check=selection&t=6&n=12">Halver for 12 inputs, 26 comparators (optimal)</a></li>
+    <li><a href="#net=2%3A3+4%3A7+8%3A9+0%3A5+1%3A2+0%3A4+5%3A7+2%3A5+3%3A4+0%3A1+1%3A6+4%3A7+2%3A8+8%3A10+6%3A10+2%3A3+1%3A8+5%3A9+6%3A8+4%3A5+4%3A8+3%3A6+4%3A6&check=selection&t=6&n=11">6 largest of 11 (equivalently 5 smallest), 23 comparators (optimal)</a></li>
+    <li><a href="#net=1%3A4+7%3A10+3%3A6+5%3A8+9%3A11+0%3A2+7%3A9+2%3A4+10%3A11+0%3A1+1%3A9+2%3A10+4%3A11+0%3A7+4%3A10+1%3A7+1%3A3+5%3A7+4%3A6+8%3A9+2%3A3+2%3A8+4%3A8+3%3A7+3%3A5+4%3A5&check=selection&t=7&n=12">7 largest of 12 (equivalently 5 smallest), 26 comparators (optimal)</a></li>
+    <li><a href="#net=6%3A12+3%3A9+1%3A10+0%3A4+4%3A12+1%3A3+7%3A11+9%3A10+9%3A12+3%3A9+0%3A6+6%3A10+3%3A7+2%3A11+9%3A11+0%3A3+4%3A6+2%3A4+4%3A7+1%3A2+3%3A5+6%3A9+2%3A8+2%3A3+3%3A4+4%3A6+5%3A8+3%3A5+4%3A5&check=selection&t=8&n=13">8 largest of 13 (equivalently 5 smallest), 29 comparators (optimal)</a></li>
+    <li><a href="#net=8%3A12+4%3A9+6%3A11+2%3A5+9%3A12+5%3A11+11%3A12+5%3A9+7%3A11+0%3A9+9%3A11+8%3A10+1%3A3+9%3A10+3%3A11+2%3A3+1%3A7+0%3A7+7%3A9+3%3A9+2%3A10+9%3A10+5%3A9+3%3A8+4%3A6+4%3A10+6%3A8+8%3A9+8%3A12&check=selection&t=4&n=13">4 largest of 13, 29 comparators (optimal)</a></li>
+    <li><a href="#net=9%3A10+3%3A6+8%3A11+0%3A7+6%3A10+7%3A11+0%3A8+3%3A9+10%3A11+4%3A12+10%3A13+2%3A5+12%3A13+6%3A9+7%3A8+1%3A12+5%3A12+1%3A2+2%3A5+8%3A9+9%3A12+4%3A9+11%3A13+9%3A11+2%3A3+0%3A3+5%3A8+7%3A9+8%3A9+9%3A10+6%3A10+3%3A11&check=selection&t=4&n=14">4 largest of 14, 32 comparators (optimal)</a></li>
+    <li><a href="#net=4%3A9+5%3A9+6%3A7+5%3A6+0%3A1+0%3A4+4%3A7+2%3A6+2%3A4+3%3A8+1%3A6+2%3A3+1%3A3+4%3A8+3%3A9+3%3A7+3%3A4+3%3A5+0%3A1+1%3A5+6%3A8+7%3A9+6%3A7&check=selection&t=3&n=10">3 largest and 6 largest of 10 at once, 23 comparators (optimal)</a></li>
+    <li><a href="#net=5%3A7+2%3A10+4%3A6+8%3A9+4%3A5+2%3A8+2%3A5+4%3A8+1%3A8+6%3A7+3%3A5+6%3A8+9%3A10+5%3A9+1%3A3+5%3A6+3%3A6+8%3A9+6%3A8+0%3A3+3%3A6+7%3A10+3%3A7+6%3A8+6%3A7&check=selection&t=4&n=11">4 largest and 5 largest of 11 at once, 25 comparators (optimal)</a></li>
+    <!-- /PAPER-NETWORKS -->
+  </ul>
+  <p class="hint">More networks (all two-sided selectors up to 9 lines, selectors up to 19 lines), the search
+  programs, the certificate checker and the logs of the runs that prove optimality are in the folder
+  <a href="https://github.com/mvsoliveira/SNpy/tree/master/selection-paper">selection-paper</a> of the repository. Its README
+  also gives the time each run took and the machine used.
+  The smallest known median networks, of which those for 10, 11 and 12 inputs are optimal as well, are in
+  <a href="https://bertdobbelaere.github.io/median_networks.html">Bert Dobbelaere's list of median networks</a>.</p>
+</section>
+
 <section id="resources">
   <h2>Resources</h2>
   <ul>
@@ -125,8 +151,6 @@
     <li>J. Harder, <a href="https://arxiv.org/abs/2012.04400">An answer to the Bose–Nelson sorting problem for 11 and 12
       channels</a> (2020).</li>
     <li>A. C.-C. Yao, <a href="https://doi.org/10.1137/0209043">Bounds on selection networks</a> (1980).</li>
-    <li><a href="https://github.com/mvsoliveira/sorting">Selection and median networks: search programs, certificates and
-      networks</a> (optimal median networks for 10, 11 and 12 inputs, halvers for 10 and 12 inputs).</li>
     <li><a href="https://github.com/mvsoliveira/SNpy">SNpy on GitHub</a>: the Python package behind this page.</li>
   </ul>
 </section>

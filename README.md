@@ -167,3 +167,9 @@ If you use SNpy, cite the repository and, for the earlier work, the thesis:
 - Marcos Vinícius Silva Oliveira, SNpy, <https://github.com/mvsoliveira/SNpy>.
 - Marcos Vinícius Silva Oliveira, "Low-latency high-bandwidth circuit and system design for trigger
   systems in high energy physics", PhD thesis no. 7689, EPFL, 2020.
+
+## Selection networks
+
+The folder [`selection-paper/`](selection-paper/) holds the material of a paper on selection and
+median networks: optimal selection networks, the search programs, a certificate checker and the
+logs of the runs. See its README.
