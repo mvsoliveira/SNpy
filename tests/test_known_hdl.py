@@ -1,0 +1,146 @@
+"""Run with:  python3 -m unittest discover -s tests -v   (from the repository root)"""
+import random
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import snpy
+from snpy import KNOWN, Network, to_systemverilog, to_vhdl
+
+# name: (n, size, depth) as computed from the ported lists
+EXPECTED = {"shapiro12": (12, 40, 8), "vanvoorhis16": (16, 61, 9),
+            "alhajbaddar18": (18, 84, 11), "alhajbaddar22": (22, 116, 12)}
+
+
+class TestKnown(unittest.TestCase):
+    def test_registry(self):
+        self.assertEqual(set(KNOWN), set(EXPECTED))
+
+    def test_size_depth_standard(self):
+        for name, (n, size, depth) in EXPECTED.items():
+            net = KNOWN[name]()
+            self.assertEqual((net.n, net.size, net.depth), (n, size, depth), name)
+            self.assertTrue(net.is_standard, name)
+            self.assertIn(f"{size} comparators, depth {depth}", KNOWN[name].__doc__)
+
+    def test_returns_fresh_objects(self):
+        a = KNOWN["shapiro12"]()
+        a.comparators.append((0, 1))
+        self.assertEqual(KNOWN["shapiro12"]().size, EXPECTED["shapiro12"][1])
+
+    def test_sort_up_to_18(self):
+        for name in ("shapiro12", "vanvoorhis16", "alhajbaddar18"):
+            self.assertTrue(KNOWN[name]().is_sorting(), name)
+
+    def test_sort_22_slow(self):
+        """n = 22: all 4,194,304 zero-one inputs: zero-one check on 2**22 inputs in pure Python."""
+        self.assertTrue(KNOWN["alhajbaddar22"]().is_sorting())
+
+
+def simulate(text, n, lang, rng_values):
+    """Tiny pure-Python evaluator of the generated text: executes the signal assignments in text
+    order (registers are treated as wires, i.e. the steady state) and returns y."""
+    sig = {"x": list(rng_values)}
+    if lang == "sv":
+        pat = re.compile(r"(?:assign\s+)?(\w+)\[(\d+)\]\s*(?:=|<=)\s*(.*?);")
+        ref = re.compile(r"(\w+)\[(\d+)\]")
+        for line in text.splitlines():
+            line = line.split("//")[0].strip()
+            m = pat.match(line)
+            if not m or line.startswith("logic") or line.startswith("input") or line.startswith("output"):
+                continue
+            dst, i, expr = m.group(1), int(m.group(2)), m.group(3)
+            t = re.match(r"\((\w+\[\d+\])\s*<=\s*(\w+\[\d+\])\)\s*\?\s*(\w+\[\d+\])\s*:\s*(\w+\[\d+\])$", expr)
+            get = lambda r: sig[ref.match(r).group(1)][int(ref.match(r).group(2))]
+            val = (get(t.group(3)) if get(t.group(1)) <= get(t.group(2)) else get(t.group(4))) if t else get(expr)
+            sig.setdefault(dst, [None] * n)[i] = val
+    else:
+        ce = re.compile(r"\w+ : (\w+)\((\d+)\) <= (\w+)\((\d+)\) when (\w+)\((\d+)\) <= (\w+)\((\d+)\) else (\w+)\((\d+)\);")
+        cp = re.compile(r"(\w+)\((\d+)\) <= (\w+)\((\d+)\);")
+        whole = re.compile(r"\s*(\w+) <= (\w+);")
+        for line in text.splitlines():
+            m = ce.match(line.strip())
+            if m:
+                d, i, a, ai, c1, c1i, c2, c2i, e, ei = m.groups()
+                val = sig[a][int(ai)] if sig[c1][int(c1i)] <= sig[c2][int(c2i)] else sig[e][int(ei)]
+                sig.setdefault(d, [None] * n)[int(i)] = val
+                continue
+            m = cp.match(line.strip())
+            if m:
+                sig.setdefault(m.group(1), [None] * n)[int(m.group(2))] = sig[m.group(3)][int(m.group(4))]
+                continue
+            m = whole.match(line)
+            if m and m.group(2) in sig and m.group(1) not in ("end",):
+                sig[m.group(1)] = list(sig[m.group(2)])
+    return sig["y"]
+
+
+class TestHdl(unittest.TestCase):
+    nets = [snpy.merge_exchange(6), snpy.odd_even_merge_sort(8), snpy.odd_even_transposition(5),
+            KNOWN["shapiro12"](), Network(3)]
+
+    def test_instance_counts_and_ports(self):
+        for net in self.nets:
+            v = to_vhdl(net, width=11)
+            s = to_systemverilog(net, width=11)
+            self.assertEqual(len(re.findall(r"_min : ", v)), net.size)
+            self.assertEqual(len(re.findall(r"_max : ", v)), net.size)
+            self.assertEqual(len(re.findall(r"// compare-exchange ", s)), net.size)
+            self.assertIn(f"unsigned(10 downto 0)", v)
+            self.assertIn(f"x   : in  sorting_network_array_t(0 to {net.n - 1})", v)
+            self.assertIn(f"y   : out sorting_network_array_t(0 to {net.n - 1})", v)
+            self.assertIn(f"input  logic [WIDTH-1:0] x [0:{net.n - 1}]", s)
+            self.assertIn("parameter int WIDTH = 11", s)
+            self.assertNotIn("clk", v)
+            self.assertNotIn("clk", s)
+
+    def test_deterministic(self):
+        net = KNOWN["vanvoorhis16"]()
+        for f in (to_vhdl, to_systemverilog):
+            self.assertEqual(f(net, "net16", 5, [1, 4]), f(net, "net16", 5, [1, 4]))
+
+    def test_registers(self):
+        net = snpy.odd_even_merge_sort(8)
+        v = to_vhdl(net, registered_steps=[2, 0, 2])
+        s = to_systemverilog(net, registered_steps=[0, 2])
+        self.assertEqual(v.count("rising_edge(clk)"), 2)
+        self.assertEqual(s.count("always_ff @(posedge clk)"), 2)
+        self.assertIn("clk : in  std_logic;", v)
+        self.assertIn("input  logic             clk,", s)
+        self.assertEqual(len(re.findall(r"_min : ", v)), net.size)
+        for bad in ([net.depth], [-1]):
+            with self.assertRaises(ValueError):
+                to_vhdl(net, registered_steps=bad)
+            with self.assertRaises(ValueError):
+                to_systemverilog(net, registered_steps=bad)
+
+    def test_argument_checks(self):
+        net = snpy.merge_exchange(4)
+        for f in (to_vhdl, to_systemverilog):
+            with self.assertRaises(ValueError):
+                f(net, name="1bad")
+            with self.assertRaises(ValueError):
+                f(net, width=0)
+            with self.assertRaises(ValueError):
+                f(Network(3, [(2, 0)]))
+
+    def test_text_is_a_sorting_network(self):
+        """Structural check: evaluate the generated text with a small interpreter and compare
+        with sorted() on random inputs (this exercises line order and the smaller-to-upper rule)."""
+        rng = random.Random(1)
+        for net in self.nets:
+            for regs in (None, [0, net.depth - 1] if net.depth > 1 else None):
+                for lang, f in (("vhdl", to_vhdl), ("sv", to_systemverilog)):
+                    text = f(net, registered_steps=regs)
+                    for _ in range(40):
+                        vals = [rng.randrange(256) for _ in range(net.n)]
+                        got = simulate(text, net.n, lang, vals)
+                        self.assertEqual(got, net.apply(vals), (lang, net, regs))
+                        if net.is_sorting():
+                            self.assertEqual(got, sorted(vals))
+
+
+if __name__ == "__main__":
+    unittest.main()
