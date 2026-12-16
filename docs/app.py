@@ -114,7 +114,8 @@ def generate(request):
         if credit:
             credit = ("Credit: " if reduce == "none" else "Derived from a sorting network. Credit for that network: ") + credit
         return json.dumps({"text": net.to_string("colon", layered=True), "n": net.n, "check": check, "t": t,
-                           "credit": credit, "source": snpy.SOURCE if credit else ""})
+                           "credit": credit, "source": snpy.SOURCE if credit else "",
+                           "accessed": snpy.ACCESSED if credit else ""})
     except Exception as e:
         return json.dumps({"error": str(e)})
 

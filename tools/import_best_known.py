@@ -2,7 +2,7 @@
 """Regenerate snpy/known.py from a saved copy of Bert Dobbelaere's list of sorting networks
 (https://bertdobbelaere.github.io/sorting_networks.html).
 
-usage: python3 tools/import_best_known.py [--check-all] PATH/TO/sorting_networks.html [MAX_INPUTS]
+usage: python3 tools/import_best_known.py [--check-all] PATH/TO/sorting_networks.html ACCESS_DATE [MAX_INPUTS]
 
 For every number of inputs up to MAX_INPUTS (default 32) the networks of the list are read
 together with the credits that the list gives in its summary table ("Comments" column) and in
@@ -23,7 +23,8 @@ import snpy  # noqa: E402
 CHECK_ALL = "--check-all" in sys.argv
 sys.argv = [a for a in sys.argv if a != "--check-all"]
 src = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
-max_n = int(sys.argv[2]) if len(sys.argv) > 2 else 32
+ACCESSED = sys.argv[2]                      # date the page was downloaded, e.g. 2026-12-14
+max_n = int(sys.argv[3]) if len(sys.argv) > 3 else 32
 
 
 def text_of(fragment):
@@ -122,9 +123,10 @@ out = ['"""Best known sorting networks for small numbers of inputs.',
        '"""',
        "from .network import parse",
        "",
-       '__all__ = ["KNOWN", "BEST", "REFERENCES", "best_known", "SOURCE"]',
+       '__all__ = ["KNOWN", "BEST", "REFERENCES", "best_known", "SOURCE", "ACCESSED"]',
        "",
        'SOURCE = "https://bertdobbelaere.github.io/sorting_networks.html"',
+       'ACCESSED = "%s"    # date on which the list was read; newer records may exist' % ACCESSED,
        "",
        "REFERENCES = {"]
 used = set()

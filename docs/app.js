@@ -72,7 +72,7 @@ function generate() {
   $("credit").hidden = !r.credit;
   if (r.credit) {
     $("credit").textContent = r.credit + " Taken from ";
-    $("credit").append(Object.assign(document.createElement("a"), { href: r.source, textContent: "Bert Dobbelaere's list of sorting networks" }), ".");
+    $("credit").append(Object.assign(document.createElement("a"), { href: r.source, textContent: "Bert Dobbelaere's list of sorting networks" }), ` (accessed ${r.accessed}).`);
   }
   $("draw").scrollIntoView({ behavior: "smooth" });
 }

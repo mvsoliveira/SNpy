@@ -130,7 +130,7 @@ net = snpy.best_known(16, depth=9)   # fewest steps: 61 comparators, 9 steps
 print(net.credit)
 ```
 
-The networks and the credits are taken from Bert Dobbelaere's
+The networks and the credits were copied on the date in `snpy.ACCESSED` from Bert Dobbelaere's
 [list of sorting networks](https://bertdobbelaere.github.io/sorting_networks.html), which is the
 reference for current records and goes up to 64 inputs; the credits are the ones given there
 (for up to 16 inputs the list refers to Knuth's book, which names the original discoverers).

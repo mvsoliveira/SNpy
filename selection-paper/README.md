@@ -12,6 +12,7 @@ a comparator `i:j` with `i < j` puts the smaller value on line `i`.
 |---|---|
 | `networks/one-sided/` | selection networks. `topT_of_N_L<size>D<depth>.txt` moves the `T` largest of `N` inputs to the last `T` lines. Turned upside down, the same network selects the `N-T` largest, so it is also a network for the paper's `U_{N-T}(N)`. |
 | `networks/two-sided/` | `gN_T1_T2_L<size>.txt` selects the `T1` largest and the `T2` largest at once (the paper's `g(N;T1,T2)`); one network of least size for every case up to 9 lines, and the networks for `g(10;3,6) = 23` and `g(11;4,5) = 25`. |
+| `lean/` | formal proof of the three-comparator lemma in Lean 4 (see below). |
 | `programs/` | the search programs, the certificate checker and the zero-one checker (C++17, OpenMP). |
 | `checkers/` | two further certificate checkers, written by language models from `specification.txt` alone, and that specification. |
 | `test-certificates/` | three small certificates and one damaged certificate, for `make test`. |
@@ -20,6 +21,29 @@ a comparator `i:j` with `i < j` puts the smaller value on line `i`.
 `python3 check_networks.py` checks all networks on all zero-one inputs with SNpy. Any of them
 can also be pasted into the [SNpy web page](https://mvsoliveira.github.io/SNpy/), which draws
 and checks it.
+
+## Formal proof of the lemma
+
+`lean/ThreeComparator/Basic.lean` contains the three-comparator lemma in its general two-sided
+form, checked by Lean 4 with Mathlib (theorem `three_comparator_general`): a network, given as a list of
+comparators of either orientation, that maps all 0-1 inputs with `t1` ones to one vector and all
+inputs with `t2` ones to one vector, where `1 <= t1 <= n - 4` and `4 <= t2 <= n - 1` (no order
+between `t1` and `t2` is assumed), has an input that meets at
+least three comparators when it is the smallest of all inputs, or when it is the largest. The
+theorems `eval_single_zero` and `eval_single_one` show that the tokens used to count comparators
+are where the single smallest and the single largest input are.
+
+To check it, install Lean (https://lean-lang.org/install/) and run, inside `lean/`:
+
+```
+lake exe cache get     # downloads the compiled Mathlib
+lake build             # checks the proof
+lake env lean Check.lean   # prints the axioms used and evaluates the definitions on a real selector
+```
+
+The proof uses only the three standard axioms of Lean (`propext`, `Classical.choice`,
+`Quot.sound`). Not formalised: the zero-one principle, the deletion lemma, the step for the
+least sizes, and the computer searches.
 
 ## Building
 

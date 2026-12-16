@@ -24,6 +24,11 @@ class TestKnown(unittest.TestCase):
             self.assertTrue(net.is_standard)
             self.assertEqual(len(net.layers()), depth)
 
+    def test_access_date_is_shown(self):
+        page = (Path(__file__).resolve().parent.parent / "docs" / "index.html").read_text()
+        self.assertRegex(snpy.ACCESSED, r"^\d{4}-\d{2}-\d{2}$")
+        self.assertIn("copied from the list on " + snpy.ACCESSED, page)
+
     def test_names(self):
         net = KNOWN["12 inputs: 39 comparators, 9 steps"]()
         self.assertEqual((net.n, net.size, net.depth), (12, 39, 9))
